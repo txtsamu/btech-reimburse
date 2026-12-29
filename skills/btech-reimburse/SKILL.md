@@ -34,5 +34,5 @@ The `btech-reimburse` CLI reads the SharePoint schedule workbook and previews or
 - Never include cookie values, tokens, or passwords in chat, logs, commits, or docs.
 - Never read browser cookie databases or attempt SSO login unless the user asks.
 - Never use `--submit` to test. Dry-run is the test.
-- If cookies are expired, ask the user to log in again and export fresh cookies with **Get cookies.txt LOCALLY**.
+- If cookies are expired, ask the user to log in again and export fresh cookies with **[Get cookies.txt LOCALLY](https://chromewebstore.google.com/detail/get-cookiestxt-locally/cclelndahbckbenkjhflpdbgdldlbecc)**.
 - More detail is in `~/code/projects/btech-reimburse/README.md` and `AGENTS.md`.

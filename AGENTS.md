@@ -28,7 +28,7 @@ Use this tool when the user asks to check, preview, automate, or submit their mo
 ## Rules
 
 - Never commit, read aloud, log, or echo cookie values, session tokens, passwords, or other credentials. Only check that the cookie file path exists and has restricted permissions (`chmod 600`).
-- Do not attempt to log in, solve CAPTCHA/MFA, or extract cookies from the browser database unless the user explicitly asks. The supported path is the **Get cookies.txt LOCALLY** browser extension.
+- Do not attempt to log in, solve CAPTCHA/MFA, or extract cookies from the browser database unless the user explicitly asks. The supported path is the **[Get cookies.txt LOCALLY](https://chromewebstore.google.com/detail/get-cookiestxt-locally/cclelndahbckbenkjhflpdbgdldlbecc)** browser extension.
 - Never print or invent reimbursement counts yourself when the tool can report them. Use `--json` if you need to parse structured output.
 - A dry-run makes no ERP changes. Do not use `--submit` as a test.
 - If SharePoint or ERP says cookies expired, ask the user to log in again in the browser and re-export fresh cookies.

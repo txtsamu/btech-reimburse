@@ -13,7 +13,7 @@ Both use **Rp 40.000 per day**. The tool reads the monthly sheet from the ShareP
 - A browser logged in to both:
   - SharePoint: `btech18.sharepoint.com`
   - ERP: `erp.btech.id` (including the Pangolin/SSO session)
-- Browser extension **Get cookies.txt LOCALLY** (Chrome ID `cclelndahbckbenkjhflpdbgdldlbecc`) to export Netscape-format cookies.
+- Browser extension **[Get cookies.txt LOCALLY](https://chromewebstore.google.com/detail/get-cookiestxt-locally/cclelndahbckbenkjhflpdbgdldlbecc)** (Chrome/Brave Web Store ID `cclelndahbckbenkjhflpdbgdldlbecc`) to export Netscape-format cookies.
 
 The tool does **not** ask for a password, drive the browser, or store cookies itself. It only reads the cookie files you pass on the command line.
 
@@ -36,6 +36,7 @@ cd ~/code/projects/btech-reimburse && python3 -m unittest discover -s tests -v
 
 Do this while logged in and while the pages are working in the browser.
 
+0. Install **[Get cookies.txt LOCALLY](https://chromewebstore.google.com/detail/get-cookiestxt-locally/cclelndahbckbenkjhflpdbgdldlbecc)** in Chrome or Brave if you have not already.
 1. Open the ERP tab (`https://erp.btech.id`). Click the **Get cookies.txt LOCALLY** extension, keep format **Netscape**, and click **Export All Cookies** (or **Export** for the current site). Save the file as `/tmp/opencode/erp-cookies.txt`.
 2. Open the SharePoint schedule tab. Do the same and save as `/tmp/opencode/sp-cookies.txt`.
 3. Restrict permissions and keep the files out of git:
