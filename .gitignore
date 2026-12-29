@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+cookies*.txt
+*_cookies.txt
+*_cookies*.json
+*.cookies
+.env
