@@ -1,29 +1,30 @@
-# Agent instructions: BTECH monthly reimbursements
+# Agent instructions: monthly ERP reimbursements
 
-Use this tool when the user asks to check, preview, automate, or submit their monthly BTECH ERP reimbursements (Transportasi WFO and Meal Allowance).
+Use this tool when the user asks to check, preview, automate, or submit their monthly ERP reimbursements (Transportasi WFO and Meal Allowance).
 
 ## Quick workflow
 
-1. Confirm the command is installed: `command -v btech-reimburse`. If missing, use `~/code/projects/btech-reimburse/btech_reimburse.py` directly or create the symlink described in `README.md`.
-2. Ask the user for fresh cookie exports if they are not already available. Do **not** open or print cookie contents. Recommended paths:
-   - `/tmp/opencode/sp-cookies.txt` exported from a SharePoint tab where the schedule workbook loads.
-   - `/tmp/opencode/erp-cookies.txt` exported from an ERP tab where `https://erp.btech.id` is logged in.
+1. Confirm the command is installed: `command -v erp-reimburse`. If missing, use `~/code/projects/erp-reimburse/erp_reimburse.py` directly or create the symlink described in `README.md`.
+2. Site URLs come from `~/.config/erp-reimburse/config.json` (`sp_url`, `odoo_url`, optional `employee_name`). If config is missing, ask the user for the SharePoint schedule link and ERP base URL or pass `--sp-url` / `--odoo-url`. Do not hardcode site URLs in the repo.
+3. Ask the user for fresh cookie exports if they are not already available. Do **not** open or print cookie contents. Recommended paths:
+   - `/tmp/opencode/sp-cookies.txt` exported from the SharePoint workbook tab.
+   - `/tmp/opencode/erp-cookies.txt` exported from the logged-in ERP tab.
    - If the user provides one combined file, use `--cookies PATH`.
-3. Run a dry-run first and inspect its output:
+4. Run a dry-run first and inspect its output:
    ```bash
-   btech-reimburse --sp-cookies /tmp/opencode/sp-cookies.txt --odoo-cookies /tmp/opencode/erp-cookies.txt --dry-run
+   erp-reimburse --sp-cookies /tmp/opencode/sp-cookies.txt --odoo-cookies /tmp/opencode/erp-cookies.txt --dry-run
    ```
    For an older month, pass both flags:
    ```bash
-   btech-reimburse --sp-cookies /tmp/opencode/sp-cookies.txt --odoo-cookies /tmp/opencode/erp-cookies.txt --month YYYY-MM --date YYYY-MM-DD --dry-run
+   erp-reimburse --sp-cookies /tmp/opencode/sp-cookies.txt --odoo-cookies /tmp/opencode/erp-cookies.txt --month YYYY-MM --date YYYY-MM-DD --dry-run
    ```
    `--date` must be on or before today and inside the schedule month.
-4. Present the tool's actual output to the user: sheet name, shift counts, WFO days/amount, Meal days/amount, expected period, and any existing ERP records.
-5. Only run `--submit` when the user explicitly asks to submit/file the reimbursements, and only if the dry-run shows no existing ERP records for that month:
+5. Present the tool's actual output to the user: sheet name, shift counts, WFO days/amount, Meal days/amount, expected period, and any existing ERP records.
+6. Only run `--submit` when the user explicitly asks to submit/file the reimbursements, and only if the dry-run shows no existing ERP records for that month:
    ```bash
-   btech-reimburse --sp-cookies /tmp/opencode/sp-cookies.txt --odoo-cookies /tmp/opencode/erp-cookies.txt --submit
+   erp-reimburse --sp-cookies /tmp/opencode/sp-cookies.txt --odoo-cookies /tmp/opencode/erp-cookies.txt --submit
    ```
-6. Report the created record IDs, period, amounts, and statuses from the tool output. If the tool refuses because records already exist, stop and ask the user how to proceed; never try to bypass the duplicate check.
+7. Report the created record IDs, period, amounts, and statuses from the tool output. If the tool refuses because records already exist, stop and ask the user how to proceed; never try to bypass the duplicate check.
 
 ## Rules
 

@@ -1,6 +1,6 @@
-# btech-reimburse
+# erp-reimburse
 
-CLI tool to preview and file the monthly BTECH ERP reimbursements for **Tassamu Akhsan Nugroho**:
+CLI tool to preview and file the monthly ERP reimbursements for **Tassamu Akhsan Nugroho**:
 
 - **Transportasi WFO**: all `Shift 1`, `Shift 2`, and `Shift 3` days in the month.
 - **Meal Allowance**: only `Shift 2` and `Shift 3` days in the month.
@@ -10,35 +10,47 @@ Both use **Rp 40.000 per day**. The tool reads the monthly sheet from the ShareP
 ## Requirements
 
 - Python 3.10+ and the `requests` package (`python3 -m pip install requests` if missing).
-- A browser logged in to both:
-  - SharePoint: `btech18.sharepoint.com`
-  - ERP: `erp.btech.id` (including the Pangolin/SSO session)
+- A browser logged in to both the SharePoint schedule workbook and the ERP site (including the proxy/SSO session when present).
 - Browser extension **[Get cookies.txt LOCALLY](https://chromewebstore.google.com/detail/get-cookiestxt-locally/cclelndahbckbenkjhflpdbgdldlbecc)** (Chrome/Brave Web Store ID `cclelndahbckbenkjhflpdbgdldlbecc`) to export Netscape-format cookies.
 
-The tool does **not** ask for a password, drive the browser, or store cookies itself. It only reads the cookie files you pass on the command line.
+The tool does **not** ask for a password, drive the browser, or store cookies itself. It only reads the cookie files you pass on the command line. Site URLs are kept in a local config file outside the repo.
 
 ## Install
 
 ```bash
-git clone https://github.com/txtsamu/btech-reimburse.git ~/code/projects/btech-reimburse
-chmod +x ~/code/projects/btech-reimburse/btech_reimburse.py
-ln -sf ~/code/projects/btech-reimburse/btech_reimburse.py ~/.local/bin/btech-reimburse
+git clone https://github.com/txtsamu/erp-reimburse.git ~/code/projects/erp-reimburse
+chmod +x ~/code/projects/erp-reimburse/erp_reimburse.py
+ln -sf ~/code/projects/erp-reimburse/erp_reimburse.py ~/.local/bin/erp-reimburse
 ```
 
 Verify the install and run the unit tests:
 
 ```bash
-btech-reimburse --help
-cd ~/code/projects/btech-reimburse && python3 -m unittest discover -s tests -v
+erp-reimburse --help
+cd ~/code/projects/erp-reimburse && python3 -m unittest discover -s tests -v
 ```
+
+## Configure local URLs
+
+Create `~/.config/erp-reimburse/config.json` with the SharePoint share link for the schedule workbook and the ERP base URL:
+
+```json
+{
+  "sp_url": "https://<your-sharepoint-site>/<schedule-workbook-share-link>",
+  "odoo_url": "https://<your-erp-host>",
+  "employee_name": "Tassamu Akhsan Nugroho"
+}
+```
+
+`sp_url` and `odoo_url` can also be passed per command with `--sp-url` and `--odoo-url`. The config file is outside this repo and is not committed. You can point to a different config path with the `ERP_REIMBURSE_CONFIG` environment variable.
 
 ## Export cookies
 
 Do this while logged in and while the pages are working in the browser.
 
 0. Install **[Get cookies.txt LOCALLY](https://chromewebstore.google.com/detail/get-cookiestxt-locally/cclelndahbckbenkjhflpdbgdldlbecc)** in Chrome or Brave if you have not already.
-1. Open the ERP tab (`https://erp.btech.id`). Click the **Get cookies.txt LOCALLY** extension, keep format **Netscape**, and click **Export All Cookies** (or **Export** for the current site). Save the file as `/tmp/opencode/erp-cookies.txt`.
-2. Open the SharePoint schedule tab. Do the same and save as `/tmp/opencode/sp-cookies.txt`.
+1. Open the ERP tab where you are logged in. Click the **Get cookies.txt LOCALLY** extension, keep format **Netscape**, and click **Export All Cookies** (or **Export** for the current site). Save the file as `/tmp/opencode/erp-cookies.txt`.
+2. Open the SharePoint schedule tab where the workbook loads. Do the same and save as `/tmp/opencode/sp-cookies.txt`.
 3. Restrict permissions and keep the files out of git:
 
 ```bash
@@ -54,7 +66,7 @@ Cookie files are equivalent to an active login session. Do not commit them, past
 Preview first (this is also the default and makes no ERP changes):
 
 ```bash
-btech-reimburse \
+erp-reimburse \
   --sp-cookies /tmp/opencode/sp-cookies.txt \
   --odoo-cookies /tmp/opencode/erp-cookies.txt \
   --dry-run
@@ -63,13 +75,13 @@ btech-reimburse \
 Or with one combined export:
 
 ```bash
-btech-reimburse --cookies /tmp/opencode/cookies.txt --dry-run
+erp-reimburse --cookies /tmp/opencode/cookies.txt --dry-run
 ```
 
 By default the tool uses the current month and today as the reimburse date. To process an older month, pass both `--month` and a `--date` inside that month:
 
 ```bash
-btech-reimburse \
+erp-reimburse \
   --sp-cookies /tmp/opencode/sp-cookies.txt \
   --odoo-cookies /tmp/opencode/erp-cookies.txt \
   --month 2026-11 --date 2026-11-29 --dry-run
@@ -78,7 +90,7 @@ btech-reimburse \
 After checking the counts, amounts, and duplicate check, submit:
 
 ```bash
-btech-reimburse \
+erp-reimburse \
   --sp-cookies /tmp/opencode/sp-cookies.txt \
   --odoo-cookies /tmp/opencode/erp-cookies.txt \
   --submit
@@ -92,7 +104,7 @@ Useful options:
 | `--submit` | Create the WFO and Meal records in ERP. |
 | `--month YYYY-MM` | Schedule month to read. |
 | `--date YYYY-MM-DD` | ERP reimburse date. Must be today or earlier and inside the schedule month. |
-| `--name NAME` | Employee name in column B (default: `Tassamu Akhsan Nugroho`). |
+| `--name NAME` | Employee name in column B (default from config, or `Tassamu Akhsan Nugroho`). |
 | `--sheet NAME` | Override monthly sheet name if auto-detection fails. |
 | `--sp-url URL` | Override the SharePoint workbook URL. |
 | `--odoo-url URL` | Override the ERP base URL. |
@@ -130,7 +142,8 @@ Shift 3: 8 days (Des 1, 7, 14, 15, 21, 22, 28, 29)
 ## Troubleshooting
 
 - **`SharePoint download failed`**: SharePoint cookies are missing or expired, or the export came from the wrong browser profile. Open the schedule in the browser, confirm it loads, then export cookies again from that tab.
-- **`ERP session expired`**: ERP/Pangolin cookies are missing or expired. Log in again in the browser and re-export cookies for `erp.btech.id`.
+- **`ERP session expired`**: ERP/proxy cookies are missing or expired. Log in again in the browser and re-export cookies from the ERP tab.
+- **`SharePoint URL is missing` / `ERP URL is missing`**: create the local config file above or pass `--sp-url` / `--odoo-url`.
 - **`Sheet ... not found`**: Check the available sheet list in the error and pass `--sheet` if the workbook uses a different name.
 - **`Employee ... not found`**: Confirm the name spelling in column B or pass `--name`.
 - **`Existing ERP record(s) already found`**: Open ERP and inspect the listed record IDs before doing anything else. Delete or resolve them manually; the tool will not create duplicates.
@@ -141,5 +154,5 @@ Shift 3: 8 days (Des 1, 7, 14, 15, 21, 22, 28, 29)
 The test suite runs offline with a fake SharePoint/ERP server and covers cookie matching, schedule parsing (including shifted day columns), description generation, submission payloads, duplicate refusal, and expired-session handling:
 
 ```bash
-python3 -m unittest discover -s tests -v
+cd ~/code/projects/erp-reimburse && python3 -m unittest discover -s tests -v
 ```

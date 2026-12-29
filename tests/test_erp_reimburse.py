@@ -12,7 +12,7 @@ import urllib.parse
 import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import btech_reimburse as tool
+import erp_reimburse as tool
 
 
 def make_xlsx(sheet_name, cells):
@@ -133,14 +133,14 @@ class BuildContentTests(unittest.TestCase):
     def test_load_cookies_and_domain_match(self):
         with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False) as handle:
             handle.write("# Netscape HTTP Cookie File\n")
-            handle.write("erp.btech.id\tFALSE\t/\tFALSE\t0\tsession_id\tabc\n")
+            handle.write("erp.example.test\tFALSE\t/\tFALSE\t0\tsession_id\tabc\n")
             handle.write("#HttpOnly_.sharepoint.com\tTRUE\t/\tTRUE\t0\tFedAuth\txyz\n")
             path = handle.name
         try:
             cookies = tool.load_cookies(path)
             session = tool.CookieSession(cookies)
-            erp_header = session.cookie_header("https://erp.btech.id/web")
-            sp_header = session.cookie_header("https://btech18.sharepoint.com/file")
+            erp_header = session.cookie_header("https://erp.example.test/web")
+            sp_header = session.cookie_header("https://tenant.sharepoint.com/file")
             self.assertEqual(erp_header, "session_id=abc")
             self.assertEqual(sp_header, "FedAuth=xyz")
         finally:

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""File monthly BTECH ERP Transportasi WFO and Meal Allowance reimbursements."""
+"""File monthly ERP Transportasi WFO and Meal Allowance reimbursements."""
 
 from __future__ import annotations
 
@@ -21,11 +21,6 @@ import zipfile
 import requests
 
 DEFAULT_NAME = "Tassamu Akhsan Nugroho"
-DEFAULT_SP_URL = (
-    "https://btech18.sharepoint.com/:x:/s/sc-staff2/"
-    "IQBOBb1LyYPwQaGUhILDlnA2AfoiPwHAbzcw__37c0MXliI?e=vNKgQ2"
-)
-DEFAULT_ODOO_URL = "https://erp.btech.id"
 RATE = 40000
 WFO_CATEGORY = "Transportasi WFO"
 MEAL_CATEGORY = "Meal Allowance"
@@ -278,7 +273,7 @@ def download_schedule(http, share_url):
         raise CookieError(
             "SharePoint download failed "
             f"(HTTP {response.status_code}, content-type {content_type!r}). "
-            "Log in to SharePoint in the browser and export fresh cookies for btech18.sharepoint.com."
+            "Log in to the SharePoint workbook in the browser and export fresh cookies."
         )
     return response.content
 
@@ -652,10 +647,30 @@ def parse_date(value):
         raise ToolError("--date must use YYYY-MM-DD format, for example 2026-12-29.") from exc
 
 
+def config_path():
+    return os.path.expanduser(
+        os.environ.get("ERP_REIMBURSE_CONFIG", "~/.config/erp-reimburse/config.json")
+    )
+
+
+def load_config():
+    path = config_path()
+    if not os.path.isfile(path):
+        return {}
+    try:
+        with open(path, "r", encoding="utf-8") as handle:
+            data = json.load(handle)
+    except (OSError, ValueError) as exc:
+        raise ToolError(f"Could not read config {path}: {exc}") from exc
+    if not isinstance(data, dict):
+        raise ToolError(f"Config {path} must be a JSON object.")
+    return data
+
+
 def build_parser():
     parser = argparse.ArgumentParser(
         description=(
-            "Preview or submit monthly BTECH ERP Transportasi WFO and Meal Allowance "
+            "Preview or submit monthly ERP Transportasi WFO and Meal Allowance "
             "reimbursements from the SharePoint shift schedule."
         )
     )
@@ -670,13 +685,16 @@ def build_parser():
             "It must fall in the schedule month."
         ),
     )
-    parser.add_argument("--name", default=DEFAULT_NAME, help=f"Employee name (default: {DEFAULT_NAME})")
+    parser.add_argument(
+        "--name",
+        help=f"Employee name (default from config, or {DEFAULT_NAME!r}).",
+    )
     parser.add_argument("--sheet", help="Workbook sheet name override, for example 'Worksheet Desember'.")
     parser.add_argument("--cookies", help="Single Netscape cookies.txt containing both sites.")
     parser.add_argument("--sp-cookies", help="Cookies file exported from SharePoint.")
     parser.add_argument("--odoo-cookies", help="Cookies file exported from ERP.")
-    parser.add_argument("--sp-url", default=DEFAULT_SP_URL, help="SharePoint workbook share URL.")
-    parser.add_argument("--odoo-url", default=DEFAULT_ODOO_URL, help="ERP base URL.")
+    parser.add_argument("--sp-url", help="SharePoint workbook share URL (overrides local config).")
+    parser.add_argument("--odoo-url", help="ERP base URL (overrides local config).")
     action = parser.add_mutually_exclusive_group()
     action.add_argument("--dry-run", action="store_true", help="Preview only (default).")
     action.add_argument("--submit", action="store_true", help="Create the two ERP records.")
@@ -713,19 +731,34 @@ def run(args):
     else:
         odoo_cookies = load_cookies(odoo_cookie_path)
 
+    config = load_config()
+    sp_url = args.sp_url or config.get("sp_url")
+    odoo_url = args.odoo_url or config.get("odoo_url")
+    employee_name = args.name or config.get("employee_name") or DEFAULT_NAME
+    if not sp_url:
+        raise ToolError(
+            "SharePoint URL is missing. Pass --sp-url or set sp_url in "
+            f"{config_path()}."
+        )
+    if not odoo_url:
+        raise ToolError(
+            "ERP URL is missing. Pass --odoo-url or set odoo_url in "
+            f"{config_path()}."
+        )
+
     sp_http = CookieSession(sp_cookies)
     odoo_http = CookieSession(odoo_cookies)
-    odoo = OdooClient(odoo_http, args.odoo_url)
+    odoo = OdooClient(odoo_http, odoo_url)
 
-    workbook_bytes = download_schedule(sp_http, args.sp_url)
-    schedule = parse_schedule(workbook_bytes, year, month, args.name, args.sheet)
-    employee, categories, currency = resolve_master_data(odoo, args.name)
+    workbook_bytes = download_schedule(sp_http, sp_url)
+    schedule = parse_schedule(workbook_bytes, year, month, employee_name, args.sheet)
+    employee, categories, currency = resolve_master_data(odoo, employee_name)
     category_ids = {name: categories[name] for name in (WFO_CATEGORY, MEAL_CATEGORY)}
     plans = build_plan(
         schedule,
         year,
         month,
-        args.sp_url,
+        sp_url,
         employee["id"],
         category_ids,
         currency["id"],
