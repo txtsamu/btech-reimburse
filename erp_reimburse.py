@@ -416,8 +416,10 @@ def parse_schedule(workbook_bytes, year, month_number, employee_name, explicit_s
 
     shift_days = {"Shift 1": [], "Shift 2": [], "Shift 3": []}
     other_values = collections.Counter()
+    day_values = {}
     for day in sorted(day_columns):
         value = cells.get((employee_row, day_columns[day]), "")
+        day_values[day] = value
         normalized = " ".join(value.split()).casefold()
         if normalized == "shift 1":
             shift_days["Shift 1"].append(day)
@@ -434,6 +436,7 @@ def parse_schedule(workbook_bytes, year, month_number, employee_name, explicit_s
         "employee_row": employee_row,
         "shift_days": shift_days,
         "other": dict(other_values),
+        "day_values": day_values,
     }
 
 
@@ -690,6 +693,11 @@ def build_parser():
         help=f"Employee name (default from config, or {DEFAULT_NAME!r}).",
     )
     parser.add_argument("--sheet", help="Workbook sheet name override, for example 'Worksheet Desember'.")
+    parser.add_argument(
+        "--require-complete",
+        action="store_true",
+        help="Fail if any day of the schedule month is blank before planning/submitting.",
+    )
     parser.add_argument("--cookies", help="Single Netscape cookies.txt containing both sites.")
     parser.add_argument("--sp-cookies", help="Cookies file exported from SharePoint.")
     parser.add_argument("--odoo-cookies", help="Cookies file exported from ERP.")
@@ -752,6 +760,19 @@ def run(args):
 
     workbook_bytes = download_schedule(sp_http, sp_url)
     schedule = parse_schedule(workbook_bytes, year, month, employee_name, args.sheet)
+    if args.require_complete:
+        last_day = calendar.monthrange(year, month)[1]
+        missing = [
+            day
+            for day in range(1, last_day + 1)
+            if not schedule["day_values"].get(day, "").strip()
+        ]
+        if missing:
+            raise ToolError(
+                f"Schedule for {year:04d}-{month:02d} is incomplete; blank days: "
+                + ", ".join(str(day) for day in missing)
+                + ". Wait for the schedule update before submitting."
+            )
     employee, categories, currency = resolve_master_data(odoo, employee_name)
     category_ids = {name: categories[name] for name in (WFO_CATEGORY, MEAL_CATEGORY)}
     plans = build_plan(

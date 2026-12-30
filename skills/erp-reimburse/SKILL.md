@@ -30,6 +30,15 @@ The `erp-reimburse` CLI reads the SharePoint schedule workbook and previews or c
 6. If the user wants the records filed and the dry-run shows no existing records, run the same command with `--submit` instead of `--dry-run`. Never combine `--dry-run` and `--submit`.
 7. Report created record IDs, period, amount, and status. If the tool refuses due to existing records, stop and ask the user; do not bypass the guard.
 
+## Nouride automation
+
+Two scheduled jobs use `automation/erp_reimburse_runner.py` on the automation host:
+
+- `erp-reimburse-schedule-weekly`: Monday 04:15 `Asia/Jakarta`, runs `check`, reports only when the schedule snapshot changes, and fails loudly if browser refresh or download breaks.
+- `erp-reimburse-monthly-submit`: 04:00 `Asia/Jakarta` on days 28-31, runs `submit`; it acts only on the last day of the month, requires a complete schedule, refreshes sessions, submits, and relies on the duplicate guard.
+
+Check status with `nouride cron` and `nouride cron runs <job-id>` on the automation host. Do not trigger `submit` just to test it. Deployment details and commands are in `~/code/homelab-research/nouride-erp-reimburse-automation-2026-12-30.md`. When sessions expire or the schedule is incomplete, ask the user to log in in Brave or update the schedule, then rerun the job manually. The automation config outside the repo supplies `schedule_year`, `remote_host`, `remote_cookie_helper`, and `remote_refresh_helper`.
+
 ## Safety
 
 - Never include cookie values, tokens, or passwords in chat, logs, commits, or docs.

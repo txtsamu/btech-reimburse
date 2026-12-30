@@ -26,6 +26,13 @@ Use this tool when the user asks to check, preview, automate, or submit their mo
    ```
 7. Report the created record IDs, period, amounts, and statuses from the tool output. If the tool refuses because records already exist, stop and ask the user how to proceed; never try to bypass the duplicate check.
 
+## Nouride automation
+
+- Scheduled jobs run `automation/erp_reimburse_runner.py` in `check` (weekly) and `submit` (last day of month at 04:00 Asia/Jakarta) modes. The `submit` mode is guarded by `schedule_year`, the last-day check, `--require-complete`, and the CLI duplicate guard.
+- The runner refreshes browser sessions with `tools/refresh_browser_sessions.py` and exports cookies with `tools/export_brave_cookies.py` over SSH from the automation host. It writes cookies to a `0600` temporary file and removes it after the run. Never print cookie output or commit the config.
+- Do not fire the `submit` job just to test it. Use `check`, inspect Nouride cron history, and run unit tests instead. If a job reports expired sessions or an incomplete schedule, ask the user to log in in Brave or update the schedule link, then rerun the job manually.
+- Deployment paths, Nouride job IDs, and test commands are documented in `~/code/homelab-research/nouride-erp-reimburse-automation-2026-12-30.md`.
+
 ## Rules
 
 - Never commit, read aloud, log, or echo cookie values, session tokens, passwords, or other credentials. Only check that the cookie file path exists and has restricted permissions (`chmod 600`).

@@ -4,14 +4,18 @@ import http.server
 import io
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import threading
+import types
 import unittest
 import urllib.parse
 import zipfile
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import automation.erp_reimburse_runner as runner
 import erp_reimburse as tool
 
 
@@ -342,6 +346,146 @@ class EndToEndTests(unittest.TestCase):
         code, output = self.run_cli(["--dry-run"])
         self.assertEqual(code, 2)
         self.assertIn("ERP session expired", output)
+
+    def test_require_complete_rejects_blank_days(self):
+        code, output = self.run_cli(["--dry-run", "--require-complete"])
+        self.assertEqual(code, 2)
+        self.assertIn("is incomplete; blank days:", output)
+
+
+class FakeDateTime(dt.datetime):
+    current = dt.datetime(2027, 1, 31, 4, 0, tzinfo=dt.timezone.utc)
+
+    @classmethod
+    def now(cls, tz=None):
+        return cls.current.astimezone(tz) if tz else cls.current
+
+
+class RunnerTests(unittest.TestCase):
+    def test_summarize_schedule_counts_and_blanks(self):
+        cells = {
+            (1, "B"): "Nama",
+            (8, "B"): tool.DEFAULT_NAME,
+        }
+        for day in range(1, 32):
+            cells[(1, _column_letter(6 + day))] = str(day)
+        cells[(8, "G")] = "Shift 1"
+        cells[(8, "H")] = "Shift 2"
+        cells[(8, "I")] = "Shift 3"
+        cells[(8, "J")] = "OFF"
+        workbook = make_xlsx("Januari", cells)
+        parsed = tool.parse_schedule(
+            workbook, 2027, 1, tool.DEFAULT_NAME, explicit_sheet="Januari"
+        )
+        summary = runner.summarize_schedule(parsed, 2027, 1)
+        self.assertEqual(summary["wfo_days"], 3)
+        self.assertEqual(summary["meal_days"], 2)
+        self.assertEqual(summary["last_filled_day"], 4)
+        self.assertEqual(summary["blank_days"], list(range(5, 32)))
+
+    def test_submit_skips_when_year_or_day_mismatch(self):
+        config = {
+            "sp_url": "https://sp.example/share",
+            "odoo_url": "https://erp.example",
+            "schedule_year": 2027,
+        }
+        for current in (
+            dt.datetime(2026, 12, 31, 4, 0, tzinfo=dt.timezone.utc),
+            dt.datetime(2027, 1, 30, 4, 0, tzinfo=dt.timezone.utc),
+        ):
+            FakeDateTime.current = current
+            with mock.patch.object(runner, "dt", types.SimpleNamespace(datetime=FakeDateTime)), mock.patch.object(
+                runner, "refresh_sessions"
+            ) as refresh:
+                self.assertEqual(runner.submit_reimbursement(config), 0)
+                refresh.assert_not_called()
+
+    def test_submit_on_last_day_runs_guarded_tool_and_removes_cookie(self):
+        FakeDateTime.current = dt.datetime(2027, 1, 31, 4, 0, tzinfo=dt.timezone.utc)
+        config = {
+            "sp_url": "https://sp.example/share",
+            "odoo_url": "https://erp.example",
+            "schedule_year": 2027,
+        }
+        cookie = tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False)
+        cookie.close()
+        proc = subprocess.CompletedProcess(
+            args=[],
+            returncode=0,
+            stdout=json.dumps(
+                {"created": [], "message": "No reimbursement records were created."}
+            ),
+            stderr="",
+        )
+        output = io.StringIO()
+        with mock.patch.object(runner, "dt", types.SimpleNamespace(datetime=FakeDateTime)), mock.patch.object(
+            runner, "refresh_sessions"
+        ) as refresh, mock.patch.object(
+            runner, "extract_cookies", return_value=cookie.name
+        ), mock.patch.object(runner, "run_tool", return_value=proc) as run_tool, contextlib.redirect_stdout(
+            output
+        ):
+            code = runner.submit_reimbursement(config)
+        self.assertEqual(code, 0)
+        self.assertIn("No reimbursement records were created.", output.getvalue())
+        refresh.assert_called_once_with(config)
+        self.assertFalse(os.path.exists(cookie.name))
+        extra = run_tool.call_args[0][2]
+        self.assertIn("--submit", extra)
+        self.assertIn("--require-complete", extra)
+        self.assertEqual(extra[extra.index("--month") + 1], "2027-01")
+        self.assertEqual(extra[extra.index("--date") + 1], "2027-01-31")
+
+    def test_check_prints_only_when_snapshot_changes(self):
+        cells = {
+            (1, "B"): "Nama",
+            (8, "B"): tool.DEFAULT_NAME,
+            (1, "G"): "1",
+            (1, "H"): "2",
+            (8, "G"): "Shift 1",
+            (8, "H"): "Shift 3",
+        }
+        workbook = make_xlsx("Januari", cells)
+        config = {
+            "sp_url": "https://sp.example/share",
+            "odoo_url": "https://erp.example",
+            "employee_name": tool.DEFAULT_NAME,
+            "schedule_year": 2027,
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            cookie_path = os.path.join(tmp, "cookies.txt")
+            open(cookie_path, "w").close()
+            with mock.patch.object(runner, "refresh_sessions"), mock.patch.object(
+                runner, "extract_cookies", return_value=cookie_path
+            ), mock.patch.object(
+                runner.tool, "load_cookies", return_value=[]
+            ), mock.patch.object(
+                runner.tool, "CookieSession", return_value=object()
+            ), mock.patch.object(
+                runner.tool, "download_schedule", return_value=workbook
+            ):
+                first = io.StringIO()
+                with contextlib.redirect_stdout(first):
+                    self.assertEqual(runner.check_schedule(config, tmp), 0)
+                second = io.StringIO()
+                with contextlib.redirect_stdout(second):
+                    self.assertEqual(runner.check_schedule(config, tmp), 0)
+            self.assertIn(
+                "Schedule updated for 2027-01 (sheet Januari): "
+                "Transportasi WFO 2 day(s), Meal Allowance 1 day(s), "
+                "last filled day 2, 29 blank day(s).",
+                first.getvalue(),
+            )
+            self.assertEqual(second.getvalue(), "")
+            self.assertTrue(os.path.isfile(os.path.join(tmp, "2027-01.json")))
+
+
+def _column_letter(number):
+    letters = ""
+    while number:
+        number, remainder = divmod(number - 1, 26)
+        letters = chr(65 + remainder) + letters
+    return letters
 
 
 if __name__ == "__main__":

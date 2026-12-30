@@ -106,9 +106,37 @@ Useful options:
 | `--date YYYY-MM-DD` | ERP reimburse date. Must be today or earlier and inside the schedule month. |
 | `--name NAME` | Employee name in column B (default from config, or `Tassamu Akhsan Nugroho`). |
 | `--sheet NAME` | Override monthly sheet name if auto-detection fails. |
+| `--require-complete` | Fail if any day in the schedule month is blank. Useful for end-of-month automation. |
 | `--sp-url URL` | Override the SharePoint workbook URL. |
 | `--odoo-url URL` | Override the ERP base URL. |
 | `--json` | Machine-readable output. |
+
+## Automation
+
+These optional pieces support scheduled runs without printing cookie values:
+
+- `tools/refresh_browser_sessions.py` uses the `browse` CLI on the machine with the logged-in browser profile to refresh the SharePoint and ERP sessions. If Brave is not running and `browse` is paired, it starts Brave minimized; pass `--display`, `--wayland-display`, and `--xdg-runtime-dir` if the defaults do not match the desktop session.
+- `tools/export_brave_cookies.py` exports cookies for the requested hosts from Brave's SQLite database as a Netscape file on stdout. It reads the browser key from the system keyring with `secret-tool` and needs Python `Crypto` (pycryptodome). Do not log its output.
+- `automation/erp_reimburse_runner.py check` refreshes sessions, downloads the workbook, summarizes each monthly sheet for the configured employee, and updates JSON snapshots. It prints only when a summary changed; an error exits non-zero.
+- `automation/erp_reimburse_runner.py submit` refreshes sessions and runs the CLI with `--submit --require-complete --json`. It acts only on the last day of the month in `Asia/Jakarta` and only when `schedule_year`, if set, matches the current year. It removes the temporary cookie file even when the tool fails.
+
+Extra local config keys for automation:
+
+| Key | Meaning |
+|---|---|
+| `schedule_year` | Schedule year to extract and submit; prevents running a stale config in another year. |
+| `remote_host` | SSH target that holds the logged-in browser profile. |
+| `remote_cookie_helper` | Path to `tools/export_brave_cookies.py` on that host. |
+| `remote_refresh_helper` | Path to `tools/refresh_browser_sessions.py` on that host. |
+
+The runner stores snapshots in `--snapshot-dir` (default `/srv/nouride/.nouride/workspace/shared/erp-reimburse/snapshots`) as `<YYYY-MM>.json`. Run it with the same Python environment as the CLI:
+
+```bash
+python3 automation/erp_reimburse_runner.py check --config /path/to/config.json
+python3 automation/erp_reimburse_runner.py submit --config /path/to/config.json
+```
+
+Cron expressions used for Nouride (`Asia/Jakarta`): weekly check `15 4 * * 1`, monthly submit `0 4 28-31 * *` (the runner skips non-last days). A non-empty stdout is delivered to the configured chat; failures exit non-zero so the scheduler reports them. Update the config's `sp_url` and `schedule_year` when a new schedule workbook/link is issued.
 
 ## How it works
 
